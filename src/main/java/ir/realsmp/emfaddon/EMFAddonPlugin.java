@@ -6,6 +6,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -27,7 +28,7 @@ import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class EMFAddonPlugin extends JavaPlugin implements Listener {
+public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCompleter {
     private NamespacedKey actionKey;
     private NamespacedKey idKey;
     private final Map<UUID, String> weightPrompts = new ConcurrentHashMap<>();
@@ -39,6 +40,7 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener {
         actionKey = new NamespacedKey(this, "menu_action");
         idKey = new NamespacedKey(this, "catch_id");
         Bukkit.getPluginManager().registerEvents(this, this);
+        if (getCommand("fish") != null) getCommand("fish").setTabCompleter(this);
         getLogger().info("Enabled. Waiting for EvenMoreFish 2.6.0 integration.");
         try {
             ensureManagedDirectory();
@@ -110,6 +112,18 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener {
             return true;
         }
         return false;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!command.getName().equalsIgnoreCase("fish")) return Collections.emptyList();
+        if (args.length == 1) {
+            String typed = args[0].toLowerCase(Locale.ROOT);
+            return List.of("sell", "journal").stream()
+                    .filter(option -> option.startsWith(typed))
+                    .toList();
+        }
+        return Collections.emptyList();
     }
 
     private void openAdmin(Player player) {
