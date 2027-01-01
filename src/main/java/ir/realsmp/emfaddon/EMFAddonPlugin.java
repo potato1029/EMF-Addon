@@ -207,9 +207,14 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener {
             boolean enabled = !getConfig().getBoolean("custom-items." + id + ".enabled", true);
             getConfig().set("custom-items." + id + ".enabled", enabled);
             saveConfig();
-            writeManagedRarity(id);
-            reloadEmfRarities();
-            player.sendMessage(msg(enabled ? "messages.enabled" : "messages.disabled"));
+            try {
+                writeManagedRarity(id);
+                reloadEmfRarities();
+                player.sendMessage(msg(enabled ? "messages.enabled" : "messages.disabled"));
+            } catch (Exception ex) {
+                player.sendMessage(color("&cCould not update EMF rarity. Check console."));
+                getLogger().severe("Could not toggle custom catch " + id + ": " + ex.getMessage());
+            }
             openAdmin(player);
         } else if (event.isLeftClick()) {
             weightPrompts.put(player.getUniqueId(), id);
