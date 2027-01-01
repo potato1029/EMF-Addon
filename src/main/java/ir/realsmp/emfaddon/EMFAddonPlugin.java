@@ -345,10 +345,11 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
                 return;
             }
         }
+        final double parsedWeight = weight;
         Bukkit.getScheduler().runTask(this, () -> {
             if (!getConfig().isConfigurationSection("custom-items." + id)) return;
             if (field.equals("format")) getConfig().set("custom-items." + id + "." + field, input);
-            else getConfig().set("custom-items." + id + "." + field, weight);
+            else getConfig().set("custom-items." + id + "." + field, parsedWeight);
             saveConfig();
             try {
                 writeManagedRarity(id);
