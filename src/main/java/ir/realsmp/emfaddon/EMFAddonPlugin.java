@@ -191,6 +191,33 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         Inventory top = event.getView().getTopInventory();
+        if (top.getHolder() instanceof SettingsHolder sh) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() != top) return;
+            ItemStack selected = event.getCurrentItem();
+            if (selected == null || !selected.hasItemMeta()) return;
+            String action = selected.getItemMeta().getPersistentDataContainer().get(actionKey, PersistentDataType.STRING);
+            String id = sh.id, base = "custom-items." + id + ".";
+            if ("back".equals(action)) { openAdmin(player); return; }
+            if ("cycle_catch".equals(action)) {
+                String current = getConfig().getString(base + "catch-type", "BOTH").toUpperCase(Locale.ROOT);
+                getConfig().set(base + "catch-type", current.equals("BOTH") ? "LAND" : current.equals("LAND") ? "WATER" : "BOTH");
+            } else if ("toggle_journal".equals(action)) getConfig().set(base + "journal", !getConfig().getBoolean(base + "journal", true));
+            else if ("toggle_database".equals(action)) getConfig().set(base + "track-in-database", !getConfig().getBoolean(base + "track-in-database", true));
+            else if (action != null && action.startsWith("edit_")) {
+                String field = action.equals("edit_weight") ? "weight" : action.equals("edit_worth") ? "set-worth" : action.equals("edit_multiplier") ? "worth-multiplier" : action.equals("edit_format") ? "format" : null;
+                if (field == null) return;
+                weightPrompts.put(player.getUniqueId(), id + "|" + field);
+                player.closeInventory();
+                player.sendMessage(color("&eEnter new " + field + " in chat, or type cancel."));
+                return;
+            } else return;
+            saveConfig();
+            try { writeManagedRarity(id); reloadEmfRarities(); }
+            catch (Exception ex) { getLogger().severe("Could not update item settings: " + ex.getMessage()); }
+            openItemSettings(player, id);
+            return;
+        }
         if (!(top.getHolder() instanceof AdminHolder)) return;
         event.setCancelled(true);
         if (event.getClickedInventory() != top) return;
@@ -231,10 +258,32 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
             }
             openAdmin(player);
         } else if (event.isLeftClick()) {
-            weightPrompts.put(player.getUniqueId(), id);
-            player.closeInventory();
-            player.sendMessage(msg("messages.prompt-weight"));
+            openItemSettings(player, id);
         }
+    }
+
+    private void openItemSettings(Player player, String id) {
+        ConfigurationSection sec = getConfig().getConfigurationSection("custom-items." + id);
+        if (sec == null) return;
+        Inventory inv = Bukkit.createInventory(new SettingsHolder(id), 27, color("&0EMF Addon &8| &bItem Settings"));
+        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, "&r", List.of());
+        for (int i = 0; i < 27; i++) inv.setItem(i, filler);
+        ItemStack stored = sec.getItemStack("item");
+        if (stored != null) inv.setItem(4, stored.clone());
+        inv.setItem(10, settingButton(Material.GOLD_INGOT, "&eWeight", "&7Relative weight: &b" + sec.getDouble("weight", 1), "edit_weight", id));
+        inv.setItem(11, settingButton(Material.WATER_BUCKET, "&bCatch Type", "&7" + sec.getString("catch-type", "BOTH"), "cycle_catch", id));
+        inv.setItem(12, settingButton(Material.BOOK, "&dJournal", "&7" + onOff(sec.getBoolean("journal", true)), "toggle_journal", id));
+        inv.setItem(13, settingButton(Material.ENDER_CHEST, "&6Database Tracking", "&7" + onOff(sec.getBoolean("track-in-database", true)), "toggle_database", id));
+        inv.setItem(14, settingButton(Material.DIAMOND, "&aSet Worth", "&7" + sec.getDouble("set-worth", 0), "edit_worth", id));
+        inv.setItem(15, settingButton(Material.GOLD_NUGGET, "&6Worth Multiplier", "&7" + sec.getDouble("worth-multiplier", 1), "edit_multiplier", id));
+        inv.setItem(16, settingButton(Material.NAME_TAG, "&fDisplay Format", "&7" + sec.getString("format", "<aqua>{name}"), "edit_format", id));
+        inv.setItem(22, settingButton(Material.ARROW, "&eBack", "&7Return to item list", "back", id));
+        player.openInventory(inv);
+    }
+
+    private String onOff(boolean value) { return value ? "&aON" : "&cOFF"; }
+    private ItemStack settingButton(Material material, String name, String description, String action, String id) {
+        return button(material, name, List.of(description, "&8Click to change"), action, id);
     }
 
     private void addHeldItem(Player player) {
@@ -249,6 +298,12 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
                 ? held.getItemMeta().getDisplayName() : held.getType().name());
         getConfig().set("custom-items." + id + ".weight", getConfig().getDouble("settings.fish-weight", 1.0));
         getConfig().set("custom-items." + id + ".enabled", true);
+        getConfig().set("custom-items." + id + ".catch-type", getConfig().getString("settings.catch-type", "BOTH"));
+        getConfig().set("custom-items." + id + ".journal", getConfig().getBoolean("settings.journal", true));
+        getConfig().set("custom-items." + id + ".track-in-database", getConfig().getBoolean("settings.track-in-database", true));
+        getConfig().set("custom-items." + id + ".set-worth", getConfig().getDouble("settings.set-worth", 0));
+        getConfig().set("custom-items." + id + ".worth-multiplier", getConfig().getDouble("settings.worth-multiplier", 1));
+        getConfig().set("custom-items." + id + ".format", getConfig().getString("settings.format", "<aqua>{name}"));
         saveConfig();
         try {
             writeManagedRarity(id);
@@ -263,26 +318,37 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
     @EventHandler
     public void onChat(AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
-        String id = weightPrompts.remove(player.getUniqueId());
-        if (id == null) return;
+        String prompt = weightPrompts.remove(player.getUniqueId());
+        if (prompt == null) return;
+        String[] parts = prompt.split("\\|", 2);
+        String id = parts[0], field = parts.length > 1 ? parts[1] : "weight";
         event.setCancelled(true);
         String input = event.getMessage().trim();
         if (input.equalsIgnoreCase("cancel")) {
             player.sendMessage(color("&7Weight edit cancelled."));
             return;
         }
-        double weight;
-        try {
-            weight = Double.parseDouble(input);
-            if (!Double.isFinite(weight) || weight <= 0) throw new NumberFormatException();
-        } catch (NumberFormatException ex) {
-            player.sendMessage(msg("messages.invalid-weight"));
-            weightPrompts.put(player.getUniqueId(), id);
-            return;
+        double weight = 0;
+        if (field.equals("format")) {
+            if (input.isBlank() || input.length() > 128) {
+                player.sendMessage(color("&cFormat must be 1-128 characters."));
+                weightPrompts.put(player.getUniqueId(), prompt);
+                return;
+            }
+        } else {
+            try {
+                weight = Double.parseDouble(input);
+                if (!Double.isFinite(weight) || (field.equals("set-worth") ? weight < 0 : weight <= 0)) throw new NumberFormatException();
+            } catch (NumberFormatException ex) {
+                player.sendMessage(color("&cInvalid number. Worth may be zero; weight and multiplier must be positive."));
+                weightPrompts.put(player.getUniqueId(), prompt);
+                return;
+            }
         }
         Bukkit.getScheduler().runTask(this, () -> {
             if (!getConfig().isConfigurationSection("custom-items." + id)) return;
-            getConfig().set("custom-items." + id + ".weight", weight);
+            if (field.equals("format")) getConfig().set("custom-items." + id + "." + field, input);
+            else getConfig().set("custom-items." + id + "." + field, weight);
             saveConfig();
             try {
                 writeManagedRarity(id);
@@ -292,7 +358,7 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
                 player.sendMessage(color("&cSave failed. Check console."));
                 getLogger().severe("Weight update failed: " + ex.getMessage());
             }
-            openAdmin(player);
+            openItemSettings(player, id);
         });
     }
 
@@ -334,18 +400,18 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set("id", "emfaddon_" + id);
         yaml.set("disabled", false);
-        yaml.set("format", getConfig().getString("settings.format", "<aqua>{name}"));
+        yaml.set("format", sec.getString("format", getConfig().getString("settings.format", "<aqua>{name}")));
         yaml.set("weight", sec.getDouble("weight", 1.0));
-        yaml.set("catch-type", getConfig().getString("settings.catch-type", "BOTH"));
-        yaml.set("journal", getConfig().getBoolean("settings.journal", true));
-        yaml.set("set-worth", getConfig().getDouble("settings.set-worth", 0.0));
-        yaml.set("worth-multiplier", getConfig().getDouble("settings.worth-multiplier", 1.0));
+        yaml.set("catch-type", sec.getString("catch-type", getConfig().getString("settings.catch-type", "BOTH")));
+        yaml.set("journal", sec.getBoolean("journal", getConfig().getBoolean("settings.journal", true)));
+        yaml.set("set-worth", sec.getDouble("set-worth", getConfig().getDouble("settings.set-worth", 0.0)));
+        yaml.set("worth-multiplier", sec.getDouble("worth-multiplier", getConfig().getDouble("settings.worth-multiplier", 1.0)));
         String fishId = "EMFAddonCatch";
         yaml.set("fish." + fishId + ".item.raw-nbt", rawNbt);
-        yaml.set("fish." + fishId + ".catch-type", getConfig().getString("settings.catch-type", "BOTH"));
-        yaml.set("fish." + fishId + ".journal", getConfig().getBoolean("settings.journal", true));
-        yaml.set("fish." + fishId + ".track-in-database", getConfig().getBoolean("settings.track-in-database", true));
-        yaml.set("fish." + fishId + ".set-worth", getConfig().getDouble("settings.set-worth", 0.0));
+        yaml.set("fish." + fishId + ".catch-type", sec.getString("catch-type", getConfig().getString("settings.catch-type", "BOTH")));
+        yaml.set("fish." + fishId + ".journal", sec.getBoolean("journal", getConfig().getBoolean("settings.journal", true)));
+        yaml.set("fish." + fishId + ".track-in-database", sec.getBoolean("track-in-database", getConfig().getBoolean("settings.track-in-database", true)));
+        yaml.set("fish." + fishId + ".set-worth", sec.getDouble("set-worth", getConfig().getDouble("settings.set-worth", 0.0)));
         yaml.set("fish." + fishId + ".weight", 1.0);
         yaml.save(file);
     }
@@ -382,5 +448,10 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener, TabCom
     private static final class AdminHolder implements InventoryHolder {
         private Inventory inventory;
         @Override public Inventory getInventory() { return inventory; }
+    }
+    private static final class SettingsHolder implements InventoryHolder {
+        private final String id;
+        private SettingsHolder(String id) { this.id = id; }
+        @Override public Inventory getInventory() { return null; }
     }
 }
