@@ -5,7 +5,9 @@ Standalone Paper plugin for **Paper 1.21.11** and **EvenMoreFish 2.6.0**.
 ## Features
 - `/fish sell` dispatches the original `/emf shop` command.
 - `/fish journal` dispatches the original `/emf journal` command.
-- `/fishingadmin` opens a GUI to add the item in your main hand, edit its relative weight, enable/disable it, and remove it.
+- `/fishingadmin` opens a GUI to add custom catches, enable/disable or remove them, and open per-item settings.
+- Per-item settings: relative weight, catch type (BOTH/LAND/WATER), journal visibility, database tracking, fixed worth, worth multiplier, and display format. Numeric/text values are entered in chat; type `cancel` to abort.
+- Every change regenerates that catch's managed EMF rarity file and reloads the EMF fish manager.
 - The item is cloned and serialized through EvenMoreFish's own version provider using its raw-NBT item support.
 
 ## Build
