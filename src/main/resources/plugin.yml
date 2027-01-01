@@ -1,0 +1,19 @@
+name: EMFAddon
+version: ${version}
+main: ir.realsmp.emfaddon.EMFAddonPlugin
+api-version: '1.21'
+depend: [EvenMoreFish]
+author: REAL SMP
+description: Admin GUI and command shortcuts for EvenMoreFish 2.6.0
+commands:
+  fish:
+    description: Opens EvenMoreFish shop or journal
+    usage: /fish <sell|journal>
+  fishingadmin:
+    description: Opens the EMF custom catch manager
+    usage: /fishingadmin
+    permission: emfaddon.admin
+permissions:
+  emfaddon.admin:
+    description: Access to EMF Addon administration
+    default: op
