@@ -42,6 +42,7 @@ public final class EMFAddonPlugin extends JavaPlugin implements Listener {
         getLogger().info("Enabled. Waiting for EvenMoreFish 2.6.0 integration.");
         try {
             ensureManagedDirectory();
+            for (String id : customIds()) writeManagedRarity(id);
             reloadEmfRarities();
         } catch (Exception ex) {
             getLogger().severe("Could not initialise EMF rarity integration: " + ex.getMessage());
