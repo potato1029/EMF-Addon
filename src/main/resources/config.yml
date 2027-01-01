@@ -1,0 +1,25 @@
+# EMF Addon settings
+# Weight is EMF's relative weight, NOT a guaranteed percentage.
+settings:
+  rarity-weight: 1.0
+  fish-weight: 1.0
+  catch-type: BOTH
+  journal: true
+  track-in-database: true
+  set-worth: 0
+  worth-multiplier: 1.0
+  format: "<aqua>{name}"
+
+messages:
+  prefix: "<gradient:#38BDF8:#A78BFA><bold>EMF Addon</bold></gradient> <dark_gray>»</dark_gray> "
+  no-permission: "<red>You don't have permission."
+  player-only: "<red>This command can only be used in-game."
+  item-required: "<red>Hold an item in your main hand first."
+  added: "<green>Custom catch added: <white>{name}"
+  removed: "<yellow>Custom catch removed."
+  enabled: "<green>Custom catch enabled."
+  disabled: "<yellow>Custom catch disabled."
+  saved: "<green>Changes saved and EMF rarity data reloaded."
+  invalid-weight: "<red>Enter a valid positive number."
+  prompt-weight: "<yellow>Type the new relative weight in chat, or type cancel."
+  no-items: "<gray>No custom catches yet. Use the emerald to add the item in your hand."
